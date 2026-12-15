@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=900, initial-scale=1.0" />
+  <title>先问再做｜宣传海报</title>
+  <style>
+    :root {
+      --paper: #f6f2e8;
+      --paper-card: #fffdf9;
+      --indigo: #1b365d;
+      --indigo-deep: #0f223d;
+      --ink: #1e293b;
+      --muted: #52606d;
+      --terracotta: #d4623a;
+      --gold: #d99b26;
+      --sage: #2b6cb0;
+      --teal: #2a6f64;
+      --line: #d8cfc0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background: var(--paper);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @media (min-width: 920px) {
+      body {
+        background: #dfd8c8;
+        display: flex;
+        justify-content: center;
+        padding: 28px 16px;
+      }
+      .poster {
+        border: 1px solid #c9bfa9;
+        box-shadow: 0 24px 60px rgba(15, 34, 61, 0.2);
+      }
+    }
+
+    .poster {
+      width: 900px;
+      height: 1220px;
+      background:
+        radial-gradient(circle at 86% 12%, rgba(212, 98, 58, 0.10), transparent 34%),
+        radial-gradient(circle at 12% 22%, rgba(27, 54, 93, 0.07), transparent 40%),
+        var(--paper);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 48px 34px;
+    }
+
+    /* Bai tie-dye inspired subtle corner frame */
+    .corner-accent {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      border: 1px solid rgba(27, 54, 93, 0.16);
+      pointer-events: none;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--indigo);
+      padding-bottom: 12px;
+      font-size: 13.5px;
+      letter-spacing: 0.05em;
+      color: var(--indigo);
+      font-weight: 700;
+      position: relative;
+      z-index: 2;
+    }
+
+    .track-pill {
+      background: var(--indigo);
+      color: #fffdf9;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    /* Hero splits title + Dali courtyard / Cangshan-Erhai illustration */
+    .hero {
+      margin-top: 22px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .eyebrow {
+      color: var(--terracotta);
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+      font-size: 80px;
+      line-height: 1.04;
+      color: var(--indigo-deep);
+      letter-spacing: 0.04em;
+      font-weight: 900;
+    }
+
+    .subtitle {
+      margin-top: 12px;
+      font-size: 25px;
+      font-weight: 800;
+      color: var(--indigo);
+      border-left: 5px solid var(--terracotta);
+      padding-left: 14px;
+      line-height: 1.25;
+    }
+
+    .hero-desc {
+      margin-top: 12px;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .art-card {
+      background: linear-gradient(180deg, #e8eef5 0%, #f5efe2 72%, #efe5d2 100%);
+      border: 1.5px solid rgba(27, 54, 93, 0.22);
+      border-radius: 14px;
+      height: 214px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+    }
+
+    .art-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .slogan-box {
+      margin-top: 18px;
+      background: linear-gradient(135deg, var(--indigo-deep) 0%, #1b3a63 100%);
+      color: #fffdf8;
+      padding: 15px 22px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: relative;
+      z-index: 2;
+      box-shadow: 0 8px 20px rgba(15, 34, 61, 0.14);
+    }
+
+    .slogan-main {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      white-space: nowrap;
+    }
+
+    .slogan-main em {
+      font-style: normal;
+      color: #fcd34d;
+    }
+
+    .slogan-sub {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #d6e2f0;
+      text-align: right;
+      white-space: nowrap;
+      border-left: 1px solid rgba(255, 255, 255, 0.22);
+      padding-left: 14px;
+    }
+
+    .section-label {
+      margin-top: 22px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--indigo);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-label::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--terracotta);
+      display: inline-block;
+    }
+
+    .section-label::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .personas {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .persona-card {
+      background: var(--paper-card);
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--indigo);
+      border-radius: 9px;
+      padding: 12px 13px 13px;
+    }
+
+    .persona-card:nth-child(2) { border-top-color: var(--teal); }
+    .persona-card:nth-child(3) { border-top-color: var(--terracotta); }
+    .persona-card:nth-child(4) { border-top-color: var(--gold); }
+
+    .persona-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .persona-name {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--indigo-deep);
+      margin-bottom: 5px;
+    }
+
+    .persona-desc {
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .pillar {
+      background: var(--paper-card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .pillar-num {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #fff;
+      background: var(--terracotta);
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 7px;
+    }
+
+    .pillar:nth-child(2) .pillar-num { background: var(--indigo); }
+    .pillar:nth-child(3) .pillar-num { background: var(--teal); }
+
+    .pillar-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      color: var(--indigo-deep);
+      margin-bottom: 5px;
+    }
+
+    .pillar-body {
+      font-size: 12.8px;
+      line-height: 1.54;
+      color: var(--ink);
+    }
+
+    .demo-box {
+      background: #101e30;
+      color: #e6edf3;
+      border-radius: 12px;
+      padding: 16px 20px 18px;
+      font-size: 13px;
+      line-height: 1.55;
+      box-shadow: 0 10px 24px rgba(15, 34, 61, 0.16);
+    }
+
+    .demo-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+      padding-bottom: 9px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: #9fb3c8;
+      font-family: "SF Mono", "Menlo", monospace;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+    .dot:nth-child(2) { background: #f59e0b; }
+    .dot:nth-child(3) { background: #10b981; }
+
+    .qa-turn {
+      margin-bottom: 7px;
+      font-size: 12.8px;
+    }
+
+    .role-ai { color: #7dd3fc; font-weight: 700; }
+    .role-user { color: #fde68a; font-weight: 700; }
+    .pivot-badge {
+      display: inline-block;
+      background: rgba(212, 98, 58, 0.28);
+      border: 1px solid rgba(251, 146, 60, 0.5);
+      color: #fdba74;
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 4px;
+      margin-right: 4px;
+    }
+
+    .notes-grid {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .note-col {
+      background: rgba(255, 255, 255, 0.065);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 10px 11px;
+      font-size: 12px;
+      line-height: 1.48;
+      color: #cbd5e1;
+    }
+
+    .note-col h4 {
+      color: #fff;
+      font-size: 13px;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tag-check {
+      font-size: 10.5px;
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .tag-infer {
+      font-size: 10.5px;
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .tag-decide {
+      font-size: 10.5px;
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .footer {
+      padding-top: 12px;
+      border-top: 1.5px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      position: relative;
+      z-index: 2;
+    }
+
+    .footer strong {
+      color: var(--indigo-deep);
+    }
+
+    @media print {
+      body { background: none; padding: 0; }
+      .poster { box-shadow: none; border: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <div class="corner-accent"></div>
+
+    <div>
+      <header class="top-bar">
+        <span>码力全开 AI 加速营 —— 造物码拉松 · 大理站</span>
+        <span class="track-pill">AI × 大理 · 方向三「AI 重新生活于大理」</span>
+      </header>
+
+      <section class="hero">
+        <div>
+          <div class="eyebrow">BUILD BEYOND CODE · DALI USER RESEARCH</div>
+          <h1>先问再做</h1>
+          <div class="subtitle">AI 前期调研访谈员</div>
+          <p class="hero-desc">
+            帮个人创作者在写代码之前，把想法拿到大理真实生活与工作的人面前核对：追问具体经历，分离原话与推断。
+          </p>
+        </div>
+
+        <!-- Dali Cangshan, Erhai, Bai Courtyard & Face-to-Face Interview Vector Illustration -->
+        <div class="art-card" aria-label="大理苍山洱海与线下访谈插画">
+          <svg viewBox="0 0 340 214" xmlns="http://www.w3.org/2000/svg">
+            <!-- Morning sun -->
+            <circle cx="272" cy="48" r="24" fill="#F4B860" opacity="0.85"/>
+            <circle cx="272" cy="48" r="34" fill="#F4B860" opacity="0.22"/>
+            <!-- Distant Cangshan ridge layers -->
+            <path d="M0 128 L52 78 L98 104 L162 54 L224 96 L282 68 L340 105 L340 150 L0 150 Z" fill="#6C8AA8" opacity="0.45"/>
+            <path d="M0 138 L40 104 L88 122 L144 82 L205 118 L256 92 L340 128 L340 156 L0 156 Z" fill="#1B365D" opacity="0.78"/>
+            <!-- Three Pagodas subtle silhouette on left foothill -->
+            <rect x="61" y="96" width="5" height="24" fill="#0F223D"/>
+            <polygon points="58,96 69,96 63.5,87" fill="#0F223D"/>
+            <rect x="53" y="103" width="3.5" height="17" fill="#0F223D"/>
+            <rect x="69.5" y="103" width="3.5" height="17" fill="#0F223D"/>
+            <!-- Erhai Lake water band & shimmer -->
+            <rect x="0" y="136" width="340" height="26" fill="#2A6F64" opacity="0.28"/>
+            <line x1="215" y1="145" x2="295" y2="145" stroke="#FFFDF8" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+            <line x1="235" y1="151" x2="282" y2="151" stroke="#FFFDF8" stroke-width="1.3" stroke-linecap="round" opacity="0.55"/>
+            <!-- Courtyard terrace ground -->
+            <rect x="0" y="158" width="340" height="56" fill="#E5D7BF"/>
+            <line x1="0" y1="158" x2="340" y2="158" stroke="#1B365D" stroke-width="1.5" opacity="0.25"/>
+            <!-- Bai courtyard eave top-left -->
+            <path d="M0 24 Q58 28 96 14 L88 34 Q46 42 0 38 Z" fill="#1B365D"/>
+            <!-- Courtyard wooden table -->
+            <rect x="114" y="166" width="112" height="7" rx="2" fill="#8C4A27"/>
+            <rect x="130" y="173" width="6" height="32" fill="#6E381D"/>
+            <rect x="204" y="173" width="6" height="32" fill="#6E381D"/>
+            <!-- Laptop on table (Creator side) -->
+            <polygon points="134,166 158,166 163,150 139,150" fill="#1B365D"/>
+            <rect x="129" y="164" width="32" height="2.5" rx="1" fill="#0F223D"/>
+            <!-- Coffee cup (Interviewee side) -->
+            <rect x="188" y="158" width="10" height="8" rx="2" fill="#D4623A"/>
+            <path d="M192 154 Q194 150 192 147" stroke="#8C4A27" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+            <!-- Creator figure (left) -->
+            <circle cx="96" cy="156" r="11" fill="#1B365D"/>
+            <path d="M76 214 C76 172 116 172 116 214 Z" fill="#2A6F64"/>
+            <!-- Interviewee figure (right) -->
+            <circle cx="244" cy="156" r="11" fill="#D4623A"/>
+            <path d="M224 214 C224 172 264 172 264 214 Z" fill="#1B365D"/>
+            <!-- Speech bubble -->
+            <rect x="132" y="110" width="78" height="26" rx="13" fill="#FFFDF9" stroke="#1B365D" stroke-width="1.5"/>
+            <polygon points="168,136 175,136 171,143" fill="#FFFDF9" stroke="#1B365D" stroke-width="1.2"/>
+            <text x="171" y="127" text-anchor="middle" font-size="11" font-weight="700" fill="#1B365D" font-family="PingFang SC, sans-serif">先问真实经历</text>
+          </svg>
+        </div>
+      </section>
+
+      <div class="slogan-box">
+        <div class="slogan-main">点子很多，前期调研仍然重要 —— <em>先问真实的人，再决定做不做。</em></div>
+        <div class="slogan-sub">个人参赛作品 · 命令行即开即用<br/>Python 标准库零第三方依赖</div>
+      </div>
+
+      <div class="section-label">面向大理四类真实人群 · 按场景差异化开场</div>
+      <section class="personas">
+        <div class="persona-card">
+          <div class="persona-tag">SCENE 01</div>
+          <div class="persona-name">数字游民</div>
+          <div class="persona-desc">聚焦远程办公、安静工位、网络带宽与短租切换的最近一次经历</div>
+        </div>
+        <div class="persona-card">
+          <div class="persona-tag">SCENE 02</div>
+          <div class="persona-name">旅居者</div>
+          <div class="persona-desc">追问在大理停留期间遇到该问题时最近一次如何处理、踩过什么坑</div>
+        </div>
+        <div class="persona-card">
+          <div class="persona-tag">SCENE 03</div>
+          <div class="persona-name">当地居民</div>
+          <div class="persona-desc">还原本地日常生活里的真实发生频率与现有线下/熟人解决方式</div>
+        </div>
+        <div class="persona-card">
+          <div class="persona-tag">SCENE 04</div>
+          <div class="persona-name">小微商户</div>
+          <div class="persona-desc">直击日常经营里最近一次怎么处理，以及耗费的时间与金钱成本</div>
+        </div>
+      </section>
+
+      <div class="section-label">三层调研护栏 · 把前期用户访谈做成可复查的工程流程</div>
+      <section class="pillars">
+        <div class="pillar">
+          <span class="pillar-num">01 追问事实</span>
+          <div class="pillar-title">一次只问一个具体问题</div>
+          <div class="pillar-body">不问“你觉得好不好”。若受访者只给态度，下一问自动转为追问最近一次发生时间、当时做法与代价。</div>
+        </div>
+        <div class="pillar">
+          <span class="pillar-num">02 代码护栏</span>
+          <div class="pillar-title">确定性 Hook 双重把关</div>
+          <div class="pillar-body">提问后代码检查单问号与具体性关键词，不合格自动重问；纪要阶段逐句归一化核对原文子串，剔除假原话。</div>
+        </div>
+        <div class="pillar">
+          <span class="pillar-num">03 证据分离</span>
+          <div class="pillar-title">原话与推断严格分栏</div>
+          <div class="pillar-body">4–6 轮对话结束后强制 JSON 生成四栏纪要并自动存档至本地 Markdown，中途断网亦自动抢救记录。</div>
+        </div>
+      </section>
+
+      <div class="section-label">实机运行节选（大理数字游民短租与工位场景 · 样例扮演实跑）</div>
+      <section class="demo-box">
+        <div class="demo-header">
+          <div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+          <span>$ python3 app.py   # LLM_MODEL=deepseek-flash · 5 轮实跑通过</span>
+        </div>
+        <div class="qa-turn">
+          <span class="role-ai">[第 1 轮] AI 访谈员：</span>你最近一次在大理远程工作，找短租和工位这件事是怎么发生的？<br/>
+          <span class="role-user">受访者（仅给态度）：</span>每次在大理换地方都挺头疼的，网上照片很美的院子实际根本没法安静开会……
+        </div>
+        <div class="qa-turn">
+          <span class="pivot-badge">态度转追问事实</span><span class="role-ai">[第 2 轮] AI 访谈员：</span>最近一次换地方是什么时候，你当时具体是怎么找的？
+        </div>
+
+        <div class="notes-grid">
+          <div class="note-col">
+            <h4>1. 原话 <span class="tag-check">原文核对✓</span></h4>
+            一字不改摘录受访者原句（如押金被扣四百、周卡三百八）；未命中原文自动移出。
+          </div>
+          <div class="note-col">
+            <h4>2. 需求 <span class="tag-infer">[归纳]</span></h4>
+            明确标明由哪段经历归纳（如提前核实白天噪音、上传网速与整合分散群消息）。
+          </div>
+          <div class="note-col">
+            <h4>3. 待验证假设</h4>
+            区分个案与共性（如高频开会人群刚需 vs 熟人内推信任关系能否被工具替代）。
+          </div>
+          <div class="note-col">
+            <h4>4. 建议 <span class="tag-decide">三选一</span></h4>
+            输出<strong>继续 / 修改 / 放下</strong>，并附紧扣真实时间与金钱代价的一句话理由。
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <div><strong>先问再做</strong> ｜ OpenAI 兼容接口（实测 DeepSeek Flash）· 支持一键切换模型</div>
+      <div>2026 第三届 CCF 程序员大会 · 大理站黑客松参赛作品</div>
+    </footer>
+  </main>
+</body>
+</html>

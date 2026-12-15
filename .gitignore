@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.DS_Store
+sessions/*.md
+!sessions/.gitkeep
+
+._*
