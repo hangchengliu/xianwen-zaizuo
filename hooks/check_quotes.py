@@ -35,7 +35,8 @@ def normalize_for_match(text: str) -> str:
     return "".join(chars)
 
 
-def _strip_code_fence(raw: str) -> str:
+def strip_code_fence(raw: str) -> str:
+    """Unwrap a ```json ... ``` fence so JSON parsing works on fenced model output."""
     text = (raw or "").strip()
     fence_match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, flags=re.DOTALL | re.IGNORECASE)
     if fence_match:
@@ -45,7 +46,7 @@ def _strip_code_fence(raw: str) -> str:
 
 def parse_notes_json(raw_text: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """Parse and validate the 4-section JSON summary returned by the model."""
-    cleaned = _strip_code_fence(raw_text)
+    cleaned = strip_code_fence(raw_text)
     if not cleaned:
         return None, "纪要输出为空"
 
