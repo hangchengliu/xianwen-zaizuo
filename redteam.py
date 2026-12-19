@@ -233,7 +233,10 @@ def parse_redteam_json(raw_text: str) -> Tuple[Optional[Dict[str, Any]], Optiona
         return None, "fatal_assumptions 中没有一条包含有效的 assumption"
 
     leading: List[Dict[str, Any]] = []
-    for item in data.get("leading_questions") or []:
+    raw_leading = data.get("leading_questions") or []
+    if not isinstance(raw_leading, list):
+        raw_leading = []
+    for item in raw_leading:
         entry = _coerce_entry(item, "question")
         if entry is None:
             continue
@@ -250,7 +253,10 @@ def parse_redteam_json(raw_text: str) -> Tuple[Optional[Dict[str, Any]], Optiona
         )
 
     bias: List[Dict[str, Any]] = []
-    for item in data.get("survivorship_bias") or []:
+    raw_bias = data.get("survivorship_bias") or []
+    if not isinstance(raw_bias, list):
+        raw_bias = []
+    for item in raw_bias:
         entry = _coerce_entry(item, "risk")
         if entry is None:
             continue
@@ -300,7 +306,9 @@ def verify_cited_questions(
     for entry in leading_questions:
         quoted = strip_outer_quotes(str(entry.get("question", "")))
         norm = normalize_for_match(quoted)
-        found = bool(norm) and any(norm in asked or asked in norm for asked in normalized_asked)
+        # Citation must appear inside an actual interviewer question. The reverse
+        # containment would accept a fabricated sentence that merely embeds the real one.
+        found = bool(norm) and any(norm in asked for asked in normalized_asked)
         item = dict(entry)
         item["question"] = quoted
         item["verified_in_transcript"] = found
@@ -424,6 +432,44 @@ def run_redteam(
 ) -> Dict[str, Any]:
     """Run one red-team pass and return the verified audit (never raises on model errors)."""
     logs = hook_logs if hook_logs is not None else []
+    try:
+        return _run_redteam_inner(
+            client=client,
+            settings=settings,
+            idea=idea,
+            mode_label=mode_label,
+            persona=persona,
+            transcript=transcript,
+            notes_markdown=notes_markdown,
+            stats=stats,
+            hook_logs=logs,
+            prompt_text=prompt_text,
+        )
+    except Exception as exc:
+        logs.append(f"红队复核异常（{exc}），已跳过红队环节")
+        if stats is not None:
+            stats.redteam_json_failures += 1
+        return {
+            "status": "error",
+            "error": str(exc),
+            "model": settings.to_dict(),
+            "markdown": f"> ⚠️ 红队复核未完成（{exc}）。四栏纪要不受影响。",
+        }
+
+
+def _run_redteam_inner(
+    client: OpenAICompatibleClient,
+    settings: RedTeamSettings,
+    idea: str,
+    mode_label: str,
+    persona: str,
+    transcript: List[Tuple[str, str]],
+    notes_markdown: str,
+    stats: Any,
+    hook_logs: List[str],
+    prompt_text: Optional[str],
+) -> Dict[str, Any]:
+    logs = hook_logs
     system_prompt = prompt_text
     if system_prompt is None:
         system_prompt = (Path(__file__).resolve().parent / "prompts" / "redteam.md").read_text(

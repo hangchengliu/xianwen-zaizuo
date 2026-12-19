@@ -60,6 +60,17 @@ NEGATION_MARKERS = (
     "自己搞定",
     "免费",
 )
+# Interrogatives that contain a negation marker as a substring, e.g. 有没有 / 会不会.
+INTERROGATIVE_NEGATION_COMPOUNDS = (
+    "有没有",
+    "会不会",
+    "能不能",
+    "是不是",
+    "要不要",
+    "可不可以",
+    "行不行",
+    "对不对",
+)
 
 _INFERRED_PREFIX_RE = re.compile(r"^\s*\[?归纳\]?\s*")
 _BASIS_CLAUSE_RE = re.compile(r"[（(]\s*依据[^）)]*[）)]")
@@ -383,7 +394,10 @@ def cluster_texts(
 
 
 def has_negation(text: str) -> bool:
-    return any(marker in (text or "") for marker in NEGATION_MARKERS)
+    cleaned = text or ""
+    for compound in INTERROGATIVE_NEGATION_COMPOUNDS:
+        cleaned = cleaned.replace(compound, "")
+    return any(marker in cleaned for marker in NEGATION_MARKERS)
 
 
 # --------------------------------------------------------------------------------------
@@ -649,6 +663,21 @@ def build_evidence_summary(
             "reasons": ["未读取到任何访谈存档"],
         }
 
+    if sum(votes.values()) == 0:
+        return {
+            "decision": "数据不足",
+            "decision_en": "No data",
+            "confidence": "无",
+            "votes": votes,
+            "redteam_votes": redteam_votes,
+            "confirmed": confirmed,
+            "falsified": falsified,
+            "unverified": unverified,
+            "verified_quotes": verified_quotes,
+            "sessions": sessions,
+            "reasons": ["没有任何一场给出 继续/修改/放下 的单场建议，不能默认成「继续」"],
+        }
+
     decision = max(votes, key=lambda key: (votes[key], -DECISION_SEVERITY[key]))
     if votes[DECISION_PIVOT] == votes[decision] and votes[DECISION_PIVOT] > 0:
         decision = DECISION_PIVOT
@@ -702,17 +731,83 @@ def build_evidence_summary(
     }
 
 
-def build_board(
-    records: List[Dict[str, Any]],
-    generated_at: Optional[str] = None,
-) -> Dict[str, Any]:
-    """Build the full cross-interview board structure from loaded session records."""
+def _build_mode_board(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Cluster pains, classify hypotheses, and vote within one interview mode."""
     metas = [_session_meta(record) for record in records]
     quotes = _collect_quotes(records)
     pain_points = build_pain_points(records, quotes)
     hypotheses = classify_hypotheses(records, quotes)
-    guardrails = aggregate_guardrails(records)
-    summary = build_evidence_summary(records, hypotheses, metas)
+    return {
+        "sessions": metas,
+        "pain_points": pain_points,
+        "hypotheses": {
+            "confirmed": [h for h in hypotheses if h["status"] == "confirmed"],
+            "unverified": [h for h in hypotheses if h["status"] == "unverified"],
+            "falsified": [h for h in hypotheses if h["status"] == "falsified"],
+        },
+        "guardrails": aggregate_guardrails(records),
+        "evidence_summary": build_evidence_summary(records, hypotheses, metas),
+        "hypothesis_list": hypotheses,
+    }
+
+
+def build_board(
+    records: List[Dict[str, Any]],
+    generated_at: Optional[str] = None,
+    mode_filter: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build the full cross-interview board structure from loaded session records.
+
+    Dali and general interviews are never mixed into one Continue/Pivot/Drop vote.
+    When both modes are present, the board keeps per-mode sections.
+    """
+    if mode_filter:
+        wanted = mode_filter.strip().lower()
+        records = [record for record in records if str(record.get("mode") or "dali") == wanted]
+
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    for record in records:
+        key = str(record.get("mode") or "dali")
+        grouped.setdefault(key, []).append(record)
+
+    by_mode = {key: _build_mode_board(group) for key, group in grouped.items()}
+    mixed = len(by_mode) > 1
+    if mixed:
+        # Keep coverage across every loaded session, but do not invent one mixed verdict.
+        metas = [_session_meta(record) for record in records]
+        primary = {
+            "sessions": metas,
+            "pain_points": [],
+            "hypotheses": {"confirmed": [], "unverified": [], "falsified": []},
+            "guardrails": aggregate_guardrails(records),
+            "evidence_summary": {
+                "decision": "分模式查看",
+                "decision_en": "See per-mode boards",
+                "confidence": "分模式",
+                "votes": {DECISION_CONTINUE: 0, DECISION_PIVOT: 0, DECISION_DROP: 0},
+                "redteam_votes": {DECISION_CONTINUE: 0, DECISION_PIVOT: 0, DECISION_DROP: 0},
+                "confirmed": 0,
+                "falsified": 0,
+                "unverified": 0,
+                "verified_quotes": sum(meta["verified_quotes"] for meta in metas),
+                "sessions": len(metas),
+                "reasons": [
+                    "本次汇总同时包含多个访谈模式，痛点、假设和继续/修改/放下结论已按模式分开，避免互相污染。"
+                ],
+            },
+        }
+    elif by_mode:
+        primary = next(iter(by_mode.values()))
+        metas = primary["sessions"]
+    else:
+        metas = []
+        primary = {
+            "sessions": [],
+            "pain_points": [],
+            "hypotheses": {"confirmed": [], "unverified": [], "falsified": []},
+            "guardrails": aggregate_guardrails([]),
+            "evidence_summary": build_evidence_summary([], [], []),
+        }
 
     modes: Dict[str, int] = {}
     personas: Dict[str, int] = {}
@@ -725,9 +820,11 @@ def build_board(
             ideas.append(meta["idea"])
 
     redteam_sessions = [m for m in metas if m["redteam_decision"]]
-    return {
+    board = {
         "schema": BOARD_SCHEMA,
         "generated_at": generated_at or datetime.now().astimezone().isoformat(timespec="seconds"),
+        "mixed_modes": mixed,
+        "mode_filter": mode_filter,
         "coverage": {
             "sessions": len(metas),
             "modes": modes,
@@ -738,15 +835,22 @@ def build_board(
             "redteam_sessions": len(redteam_sessions),
         },
         "sessions": metas,
-        "pain_points": pain_points,
-        "hypotheses": {
-            "confirmed": [h for h in hypotheses if h["status"] == "confirmed"],
-            "unverified": [h for h in hypotheses if h["status"] == "unverified"],
-            "falsified": [h for h in hypotheses if h["status"] == "falsified"],
+        "pain_points": primary["pain_points"],
+        "hypotheses": primary["hypotheses"],
+        "guardrails": primary["guardrails"],
+        "evidence_summary": primary["evidence_summary"],
+        "by_mode": {
+            key: {
+                "pain_points": value["pain_points"],
+                "hypotheses": value["hypotheses"],
+                "guardrails": value["guardrails"],
+                "evidence_summary": value["evidence_summary"],
+                "sessions": value["sessions"],
+            }
+            for key, value in by_mode.items()
         },
-        "guardrails": guardrails,
-        "evidence_summary": summary,
     }
+    return board
 
 
 # --------------------------------------------------------------------------------------
@@ -806,32 +910,66 @@ def render_board_markdown(board: Dict[str, Any]) -> str:
     for reason in summary["reasons"]:
         lines.append(f"  - {reason}")
 
-    lines += ["", "## 3. 反复出现的痛点（按跨场次复现度排序）", ""]
-    if not board["pain_points"]:
-        lines.append("- （暂无可汇总的痛点）")
-    for index, pain in enumerate(board["pain_points"], start=1):
-        flag = "🔁 跨场复现" if pain["recurring"] else "单场出现"
-        lines.append(
-            f"{index}. **{pain['label']}** — {flag}｜{pain['sessions']} 场提到｜"
-            f"通过校验的支撑原话 {pain['verified_quote_count']} 条"
-        )
-        if pain["personas"]:
-            lines.append(f"   - 画像：{'、'.join(pain['personas'])}")
-        for quote in pain["quotes"][:3]:
-            lines.append(f"   - 「{quote['text']}」（{quote['session_id']}）")
+    mode_sections = board.get("by_mode") or {}
+    if board.get("mixed_modes") and mode_sections:
+        lines += ["", "## 3–4. 分模式痛点与假设（大理 / HackFlows 不混算）", ""]
+        for mode_key, section in mode_sections.items():
+            mode_summary = section["evidence_summary"]
+            lines.append(f"### 模式 `{mode_key}`")
+            lines.append(
+                f"- **本模式建议**：**{mode_summary['decision']}**（{mode_summary['decision_en']}）"
+            )
+            lines.append("")
+            lines.append("#### 痛点")
+            if not section["pain_points"]:
+                lines.append("- （暂无可汇总的痛点）")
+            for index, pain in enumerate(section["pain_points"], start=1):
+                flag = "🔁 跨场复现" if pain["recurring"] else "单场出现"
+                lines.append(
+                    f"{index}. **{pain['label']}** — {flag}｜{pain['sessions']} 场提到｜"
+                    f"通过校验的支撑原话 {pain['verified_quote_count']} 条"
+                )
+                for quote in pain["quotes"][:3]:
+                    lines.append(f"   - 「{quote['text']}」（{quote['session_id']}）")
+            lines.append("")
+            lines += _render_hypothesis_group(
+                f"✅ `{mode_key}` 已证实",
+                section["hypotheses"]["confirmed"],
+                "尚无跨场次互证的假设",
+            )
+            lines += _render_hypothesis_group(
+                f"❌ `{mode_key}` 已证伪", section["hypotheses"]["falsified"], "暂无被证伪的假设"
+            )
+            lines += _render_hypothesis_group(
+                f"🟡 `{mode_key}` 待验证", section["hypotheses"]["unverified"], "暂无待验证假设"
+            )
+    else:
+        lines += ["", "## 3. 反复出现的痛点（按跨场次复现度排序）", ""]
+        if not board["pain_points"]:
+            lines.append("- （暂无可汇总的痛点）")
+        for index, pain in enumerate(board["pain_points"], start=1):
+            flag = "🔁 跨场复现" if pain["recurring"] else "单场出现"
+            lines.append(
+                f"{index}. **{pain['label']}** — {flag}｜{pain['sessions']} 场提到｜"
+                f"通过校验的支撑原话 {pain['verified_quote_count']} 条"
+            )
+            if pain["personas"]:
+                lines.append(f"   - 画像：{'、'.join(pain['personas'])}")
+            for quote in pain["quotes"][:3]:
+                lines.append(f"   - 「{quote['text']}」（{quote['session_id']}）")
 
-    lines += ["", "## 4. 假设看板", ""]
-    lines += _render_hypothesis_group(
-        f"✅ 已证实（≥{CONFIRM_MIN_SESSIONS} 场原话互证）",
-        board["hypotheses"]["confirmed"],
-        "尚无跨场次互证的假设",
-    )
-    lines += _render_hypothesis_group(
-        "❌ 已证伪（有反证原话）", board["hypotheses"]["falsified"], "暂无被证伪的假设"
-    )
-    lines += _render_hypothesis_group(
-        "🟡 待验证", board["hypotheses"]["unverified"], "暂无待验证假设"
-    )
+        lines += ["", "## 4. 假设看板", ""]
+        lines += _render_hypothesis_group(
+            f"✅ 已证实（≥{CONFIRM_MIN_SESSIONS} 场原话互证）",
+            board["hypotheses"]["confirmed"],
+            "尚无跨场次互证的假设",
+        )
+        lines += _render_hypothesis_group(
+            "❌ 已证伪（有反证原话）", board["hypotheses"]["falsified"], "暂无被证伪的假设"
+        )
+        lines += _render_hypothesis_group(
+            "🟡 待验证", board["hypotheses"]["unverified"], "暂无待验证假设"
+        )
 
     lines += [
         "## 5. 确定性护栏累计拦截",
@@ -913,6 +1051,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--stdout", action="store_true", help="同时把 board.md 打印到标准输出")
     parser.add_argument("--quiet", action="store_true", help="只输出错误信息")
+    parser.add_argument(
+        "--mode",
+        choices=("dali", "general"),
+        default=None,
+        help="只汇总指定模式的存档；省略时若同时存在多种模式，会按模式分开出结论",
+    )
     return parser
 
 
@@ -930,7 +1074,15 @@ def run_aggregate(argv: Optional[Sequence[str]] = None, output_fn=print) -> int:
         )
         return 1
 
-    board = build_board(records)
+    board = build_board(records, mode_filter=args.mode)
+    if not board["sessions"]:
+        print(
+            "过滤后没有可汇总的访谈存档"
+            + (f"（--mode {args.mode}）" if args.mode else "")
+            + "。",
+            file=sys.stderr,
+        )
+        return 1
     first = Path(args.paths[0])
     out_dir = Path(args.out) if args.out else (first if first.is_dir() else Path.cwd())
     formats = ("md", "json") if args.format == "both" else (args.format,)
@@ -942,7 +1094,7 @@ def run_aggregate(argv: Optional[Sequence[str]] = None, output_fn=print) -> int:
     if not args.quiet:
         summary = board["evidence_summary"]
         output_fn(
-            f"已汇总 {len(records)} 场访谈："
+            f"已汇总 {len(board['sessions'])} 场访谈："
             f"痛点 {len(board['pain_points'])} 组，"
             f"证实 {summary['confirmed']} / 待验证 {summary['unverified']} / 证伪 {summary['falsified']}，"
             f"护栏累计拦截 {board['guardrails']['total_catches']} 次。"

@@ -161,7 +161,7 @@ def build_custom_persona(label: str) -> Persona:
         raise ValueError("自定义受访者画像不能为空")
     return Persona(
         label=clean,
-        opening_instruction=CUSTOM_OPENING_TEMPLATE.format(persona=clean),
+        opening_instruction=CUSTOM_OPENING_TEMPLATE.replace("{persona}", clean),
         hint="自定义受访者画像",
         custom=True,
     )
@@ -180,8 +180,8 @@ def resolve_persona(mode: Mode, raw: str) -> Optional[Persona]:
         index = int(choice)
         if 1 <= index <= len(mode.personas):
             return mode.personas[index - 1]
-        if not mode.allow_custom_persona:
-            return None
+        # Bare numbers are menu choices, not free-text personas.
+        return None
 
     for persona in mode.personas:
         if choice == persona.label:

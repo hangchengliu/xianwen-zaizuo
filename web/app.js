@@ -14,6 +14,7 @@
     rounds: [],
     liveMessages: [],
     notes: null,
+    replayToken: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -70,6 +71,7 @@
   }
 
   function resetWorkbench(clearIdea) {
+    state.replayToken += 1;
     state.rounds = [];
     state.liveMessages = [];
     state.notes = null;
@@ -132,13 +134,16 @@
   }
 
   async function startReplay() {
+    const token = state.replayToken;
     const session = pickReplaySession();
     $("idea-input").value = session.idea;
     $("workbench-status").textContent = "正在回放样例（demo replay，不是真实访谈）…";
     for (const round of session.rounds) {
+      if (token !== state.replayToken) return;
       addTurn(round.q, round.a);
       await wait(180);
     }
+    if (token !== state.replayToken) return;
     state.rounds = session.rounds.map((r) => ({ q: r.q, a: r.a }));
     renderNotes({
       quotes: session.quotes,

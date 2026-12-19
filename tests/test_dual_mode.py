@@ -15,6 +15,7 @@ sys.path.insert(0, str(PROJECT_DIR))
 from aggregate import (  # noqa: E402
     build_board,
     extract_session_json,
+    has_negation,
     load_session_file,
     load_sessions,
     parse_legacy_markdown,
@@ -82,6 +83,12 @@ class TestModes(unittest.TestCase):
             build_custom_persona("  ")
         with self.assertRaises(ValueError):
             get_mode("unknown")
+        braced = resolve_persona(GENERAL_MODE, "仓库主管{夜班}")
+        self.assertIsNotNone(braced)
+        assert braced is not None
+        self.assertIn("仓库主管{夜班}", braced.opening_instruction)
+        self.assertIsNone(resolve_persona(GENERAL_MODE, "5"))
+        self.assertIsNone(resolve_persona(GENERAL_MODE, "0"))
 
 
 class TestGuardrailTelemetry(unittest.TestCase):
@@ -214,6 +221,17 @@ class TestRedTeam(unittest.TestCase):
             self.assertEqual(settings.config.api_key, "primary-secret")
             self.assertIn("回退", settings.sources["model"])
             self.assertFalse(settings.is_distinct_model)
+
+            os.environ["REDTEAM_API_KEY"] = "your_redteam_api_key_here"
+            placeholder = load_redteam_settings(
+                LLMConfig(
+                    base_url="https://api.deepseek.com",
+                    model="deepseek-flash",
+                    api_key="primary-secret",
+                )
+            )
+            self.assertEqual(placeholder.config.api_key, "primary-secret")
+            self.assertIn("回退", placeholder.sources["api_key"])
         finally:
             for key, value in old.items():
                 if value is None:
@@ -299,6 +317,40 @@ class TestRedTeam(unittest.TestCase):
         self.assertEqual(audit["fatal_assumptions"][0]["unverified_quotes"], ["客户明确表示下周就会下单"])
         self.assertTrue(audit["leading_questions"][0]["verified_in_transcript"])
         self.assertFalse(audit["leading_questions"][1]["verified_in_transcript"])
+
+        invented = verify_redteam_output(
+            {
+                "leading_questions": [
+                    {
+                        "question": "补充一句：如果有这个终端你们会不会马上买？然后再问预算",
+                        "issue": "编造",
+                        "rewrite": "最近一次是怎么处理的？",
+                    }
+                ],
+                "survivorship_bias": [],
+                "fatal_assumptions": parsed["fatal_assumptions"],
+                "verdict": parsed["verdict"],
+            },
+            ["上个月月底盘点，财务让我先别买新设备。"],
+            ["如果有这个终端你们会不会马上买？"],
+        )
+        self.assertFalse(invented["leading_questions"][0]["verified_in_transcript"])
+
+        parsed_bad, err_bad = parse_redteam_json(
+            json.dumps(
+                {
+                    "leading_questions": 5,
+                    "survivorship_bias": "not-a-list",
+                    "fatal_assumptions": parsed["fatal_assumptions"],
+                    "verdict": parsed["verdict"],
+                },
+                ensure_ascii=False,
+            )
+        )
+        self.assertIsNone(err_bad)
+        assert parsed_bad is not None
+        self.assertEqual(parsed_bad["leading_questions"], [])
+        self.assertEqual(parsed_bad["survivorship_bias"], [])
 
     def test_run_redteam_with_mock_client_records_stats(self) -> None:
         class _Client:
@@ -525,6 +577,68 @@ class TestAggregateBoard(unittest.TestCase):
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["notes"]["quotes"], ["我找了三天"])
 
+    def test_negation_ignores_interrogative_youmeiyou(self) -> None:
+        self.assertFalse(has_negation("现场有没有扫码动作"))
+        self.assertTrue(has_negation("仓库没有扫码枪"))
+
+    def test_missing_decisions_do_not_default_to_continue(self) -> None:
+        board = build_board(
+            [
+                {
+                    "session_id": "broken",
+                    "mode": "general",
+                    "persona": "硬件买单方",
+                    "rounds_completed": 1,
+                    "notes": {
+                        "quotes": [],
+                        "needs": [],
+                        "hypotheses": [],
+                        "recommendation": {"decision": "", "reason": ""},
+                    },
+                }
+            ]
+        )
+        self.assertEqual(board["evidence_summary"]["decision"], "数据不足")
+
+    def test_mixed_modes_are_not_combined_into_one_verdict(self) -> None:
+        records = [
+            {
+                "session_id": "dali-1",
+                "mode": "dali",
+                "persona": "数字游民",
+                "rounds_completed": 4,
+                "notes": {
+                    "quotes": ["押金被扣了四百块"],
+                    "needs": ["[归纳] 需要提前识别短租是否安静"],
+                    "hypotheses": ["数字游民愿意为安静度付费"],
+                    "recommendation": {"decision": "继续", "reason": "有押金损失"},
+                },
+            },
+            {
+                "session_id": "general-1",
+                "mode": "general",
+                "persona": "硬件买单方",
+                "rounds_completed": 4,
+                "notes": {
+                    "quotes": ["财务让我先别买新设备"],
+                    "needs": ["[归纳] 需要先验证财务是否放行"],
+                    "hypotheses": ["财务会批准采购"],
+                    "recommendation": {"decision": "修改", "reason": "买单人未验证"},
+                },
+            },
+        ]
+        board = build_board(records)
+        self.assertTrue(board["mixed_modes"])
+        self.assertEqual(board["evidence_summary"]["decision"], "分模式查看")
+        self.assertEqual(board["by_mode"]["dali"]["evidence_summary"]["decision"], "继续")
+        self.assertEqual(board["by_mode"]["general"]["evidence_summary"]["decision"], "修改")
+        markdown = render_board_markdown(board)
+        self.assertIn("分模式痛点与假设", markdown)
+        filtered = build_board(records, mode_filter="general")
+        self.assertFalse(filtered["mixed_modes"])
+        self.assertEqual(filtered["coverage"]["sessions"], 1)
+        self.assertEqual(filtered["evidence_summary"]["decision"], "修改")
+
 
 class TestInterviewRedteamFlag(unittest.TestCase):
     def test_enable_redteam_appends_audit_to_archive(self) -> None:
@@ -610,6 +724,69 @@ class TestInterviewRedteamFlag(unittest.TestCase):
             self.assertEqual(record["redteam"]["verdict"]["decision"], "修改")
             self.assertEqual(record["guardrails"]["redteam_quotes_rejected"], 1)
             self.assertNotIn("redteam-secret", archived)
+        finally:
+            for key, value in old.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    def test_redteam_crash_still_archives_finished_interview(self) -> None:
+        class _Primary:
+            def chat_completion(
+                self,
+                messages: List[Dict[str, str]],
+                temperature: float = 0.4,
+                response_format: Any = None,
+            ) -> ChatResult:
+                if response_format is not None:
+                    return ChatResult(
+                        content=_notes_json(
+                            ["财务让我先别买新设备"],
+                            ["先验证买单人"],
+                            ["财务是否放行"],
+                            "修改",
+                            "签字人可能不是受访者。",
+                        ),
+                        returned_model="primary",
+                    )
+                return ChatResult(content="最近一次盘点是怎么处理的？", returned_model="primary")
+
+        class _Boom:
+            def chat_completion(
+                self,
+                messages: List[Dict[str, str]],
+                temperature: float = 0.4,
+                response_format: Any = None,
+            ) -> ChatResult:
+                raise RuntimeError("红队客户端意外崩溃")
+
+        keys = ("REDTEAM_BASE_URL", "REDTEAM_MODEL", "REDTEAM_API_KEY")
+        old = {k: os.environ.get(k) for k in keys}
+        try:
+            os.environ["REDTEAM_BASE_URL"] = "https://api.openai-next.com/v1"
+            os.environ["REDTEAM_MODEL"] = "gpt-6.3-astra"
+            os.environ["REDTEAM_API_KEY"] = "redteam-secret"
+            config = LLMConfig(base_url="https://api.deepseek.com", model="deepseek-flash", api_key="k")
+            inputs = iter(["盘点终端", "硬件买单方", "财务让我先别买新设备", "结束"])
+            outputs: List[str] = []
+            with tempfile.TemporaryDirectory() as tmpdir:
+                saved = run_interview(
+                    client=_Primary(),  # type: ignore[arg-type]
+                    config=config,
+                    input_fn=lambda _: next(inputs),
+                    output_fn=outputs.append,
+                    sessions_dir=Path(tmpdir),
+                    mode=GENERAL_MODE,
+                    enable_redteam=True,
+                    redteam_client=_Boom(),  # type: ignore[arg-type]
+                )
+                self.assertIsNotNone(saved)
+                assert saved is not None
+                archived = saved.read_text(encoding="utf-8")
+            self.assertIn("财务让我先别买新设备", archived)
+            self.assertIn("红队复核", archived)
+            self.assertTrue(any("红队复核" in line for line in outputs))
         finally:
             for key, value in old.items():
                 if value is None:

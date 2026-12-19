@@ -33,7 +33,13 @@ class ChatResult:
     returned_model: str
 
 
-PLACEHOLDER_KEYS = {"", "your_api_key_here", "sk-xxx", "replace_me"}
+PLACEHOLDER_KEYS = {
+    "",
+    "your_api_key_here",
+    "your_redteam_api_key_here",
+    "sk-xxx",
+    "replace_me",
+}
 
 
 def load_dotenv(env_path: Path) -> None:

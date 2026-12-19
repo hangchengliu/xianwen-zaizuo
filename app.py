@@ -695,6 +695,12 @@ def run_interview(
         except ConfigError as exc:
             hook_logs.append(f"红队复核未启动：{exc}")
             output_fn(f"[红队复核跳过] {exc}")
+        except KeyboardInterrupt:
+            hook_logs.append("红队复核被操作者中断，已保留四栏纪要并继续存档")
+            output_fn("[红队复核中断] 已保留四栏纪要并继续存档。")
+        except Exception as exc:
+            hook_logs.append(f"红队复核异常（{exc}），已跳过红队环节并继续存档")
+            output_fn(f"[红队复核跳过] {exc}")
 
     saved_path = save_session_markdown(
         sessions_dir=sessions_dir,
@@ -731,8 +737,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mode",
         choices=MODE_KEYS,
-        default=DEFAULT_MODE_KEY,
-        help="访谈模式：dali（大理站决赛版，默认）或 general（HackFlows 通用版）",
+        default=None,
+        help="访谈模式：dali（大理站决赛版，默认）或 general（HackFlows 通用版）。与 --aggregate 一起使用时只汇总该模式。",
     )
     parser.add_argument(
         "--persona",
@@ -774,17 +780,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         agg_argv: List[str] = list(args.aggregate)
         if args.out:
             agg_argv.extend(["--out", args.out])
+        if args.mode:
+            agg_argv.extend(["--mode", args.mode])
         return run_aggregate(agg_argv)
 
     try:
-        mode = get_mode(args.mode)
+        mode = get_mode(args.mode or DEFAULT_MODE_KEY)
     except ValueError as exc:
         print(f"[参数错误] {exc}", file=sys.stderr)
         return 1
 
     persona: Optional[Persona] = None
     if args.persona:
-        persona = resolve_persona(mode, args.persona)
+        try:
+            persona = resolve_persona(mode, args.persona)
+        except ValueError as exc:
+            print(f"[参数错误] {exc}", file=sys.stderr)
+            return 1
         if persona is None:
             print(
                 f"[参数错误] 模式 {mode.key} 不接受画像「{args.persona}」。"
