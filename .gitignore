@@ -5,6 +5,11 @@ __pycache__/
 .venv/
 .DS_Store
 sessions/*.md
+sessions/*.json
+sessions/board.md
+sessions/board.json
 !sessions/.gitkeep
+board.md
+board.json
 
 ._*

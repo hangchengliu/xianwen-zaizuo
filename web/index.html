@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>先问再做 · Ask Before Build</title>
+    <meta
+      name="description"
+      content="Design Thinking / Mom Test 前期调研访谈员。大理站决赛版与 HackFlows 通用版双模式。"
+    />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231c1915'/><text x='16' y='22' text-anchor='middle' font-size='16' fill='%23f6f1e7'>问</text></svg>" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">先问再做 · Ask Before Build</p>
+        <h1>先问真实的人，再决定做不做</h1>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="赛事模式">
+        <button type="button" class="mode-btn is-active" data-mode="dali" role="tab" aria-selected="true">
+          大理站决赛版
+        </button>
+        <button type="button" class="mode-btn" data-mode="general" role="tab" aria-selected="false">
+          HackFlows 通用版
+        </button>
+      </div>
+    </header>
+
+    <p class="mode-banner" id="mode-banner"></p>
+
+    <nav class="tabs" aria-label="功能面板">
+      <button type="button" class="tab is-active" data-panel="workbench">访谈工作台</button>
+      <button type="button" class="tab" data-panel="board">假设看板</button>
+      <button type="button" class="tab" data-panel="guardrails">护栏检查器</button>
+      <button type="button" class="tab" data-panel="redteam">红队复核</button>
+    </nav>
+
+    <main>
+      <section id="panel-workbench" class="panel is-active">
+        <div class="panel-head">
+          <h2>访谈工作台</h2>
+          <p id="workbench-lead"></p>
+        </div>
+
+        <div class="workbench-grid">
+          <form id="setup-form" class="card">
+            <label>
+              要验证的想法
+              <textarea id="idea-input" rows="3" required></textarea>
+            </label>
+            <label>
+              受访者画像
+              <select id="persona-select"></select>
+            </label>
+            <label id="custom-persona-wrap" hidden>
+              自定义画像
+              <input id="custom-persona" type="text" maxlength="80" placeholder="例如：做跨境电商的运营负责人" />
+            </label>
+            <fieldset class="source-switch">
+              <legend>运行方式</legend>
+              <label><input type="radio" name="source" value="replay" checked /> Demo replay（内置样例，非真实访谈）</label>
+              <label><input type="radio" name="source" value="live" /> 现场调用 OpenAI 兼容接口</label>
+            </fieldset>
+            <div id="live-config" class="live-config" hidden>
+              <p class="hint">密钥只留在当前浏览器，不会上传到本仓库。接口需允许浏览器跨域。</p>
+              <label>LLM_BASE_URL <input id="live-base" type="url" placeholder="https://api.deepseek.com" /></label>
+              <label>LLM_MODEL <input id="live-model" type="text" placeholder="deepseek-flash" /></label>
+              <label>LLM_API_KEY <input id="live-key" type="password" autocomplete="off" /></label>
+            </div>
+            <div class="actions">
+              <button type="submit" class="primary" id="start-btn">开始本场</button>
+              <button type="button" id="reset-btn">清空</button>
+            </div>
+          </form>
+
+          <div class="card transcript-card">
+            <div class="transcript-head">
+              <h3>问答记录</h3>
+              <span id="replay-badge" class="badge">Demo replay</span>
+            </div>
+            <ol id="transcript" class="transcript"></ol>
+            <form id="answer-form" class="answer-form" hidden>
+              <label>
+                录入受访者回答
+                <textarea id="answer-input" rows="3"></textarea>
+              </label>
+              <div class="actions">
+                <button type="submit" class="primary">提交回答</button>
+                <button type="button" id="end-btn">结束并生成纪要</button>
+              </div>
+            </form>
+            <p id="workbench-status" class="status"></p>
+          </div>
+        </div>
+
+        <article id="notes-card" class="card notes-card" hidden>
+          <h3>调研纪要（原话 / 需求 / 待验证假设 / 建议）</h3>
+          <div id="notes-body"></div>
+        </article>
+      </section>
+
+      <section id="panel-board" class="panel">
+        <div class="panel-head">
+          <h2>多场假设看板</h2>
+          <p>把当前模式下的样例访谈汇总成跨场证据。正式使用时，命令行会读取 <code>sessions/</code> 生成同样结构的 <code>board.md</code>。</p>
+        </div>
+        <div id="board-summary" class="summary-strip"></div>
+        <div class="board-grid">
+          <article class="card">
+            <h3>反复出现的痛点</h3>
+            <div id="board-pains"></div>
+          </article>
+          <article class="card">
+            <h3>假设状态</h3>
+            <div id="board-hyps"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="panel-guardrails" class="panel">
+        <div class="panel-head">
+          <h2>Hook 护栏检查器</h2>
+          <p>下面是确定性代码实际拦住的例子：诱导/态度提问被要求重写，编造或改写的「原话」被移出纪要。</p>
+        </div>
+        <div id="guardrail-stats" class="summary-strip"></div>
+        <div id="guardrail-examples" class="stack"></div>
+      </section>
+
+      <section id="panel-redteam" class="panel">
+        <div class="panel-head">
+          <h2>多模型红队复核</h2>
+          <p>第二模型以怀疑的 Design Thinking / Mom Test 评审身份重读问答和四栏纪要，排出 Top 3 致命未验证假设，并给出最便宜的证伪实验。引用的原话仍要经过代码核对。</p>
+        </div>
+        <div id="redteam-body"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>样例回放均标明 demo replay，不是真实用户访谈。不要把 API Key 或受访者隐私写进页面或仓库。</p>
+    </footer>
+
+    <script src="demo-data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
